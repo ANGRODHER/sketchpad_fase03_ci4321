@@ -224,6 +224,74 @@ const CONFETTI: EffectConfig = {
 };
 
 // ---------------------------------------------------------------------------
+// Familia 2: estelas (emisores continuos anclados a un proyectil en movimiento)
+//   El emisor se mueve con el proyectil y reparte las partículas a lo largo del camino recorrido en cada
+//   cuadro; cada una nace quieta y se apaga sola, así que la "cola" es la huella que va dejando.
+// ---------------------------------------------------------------------------
+
+/** Cola luminosa del rayo de plasma: una cadena de destellos que se encogen y se apagan. */
+const PLASMA_TRAIL_GLOW: EffectConfig = {
+  layer: 'glow',
+  shape: { type: 'sphere', radius: 0.04 },
+  rate: 110,
+  lifetime: [0.32, 0.44],
+  speed: [0, 0.25],
+  size: [0.34, 0.44],
+  sizeEnd: 0.1,
+  color: [1, 0.3, 0.45, 0.5],
+  colorEnd: [0.9, 0.1, 0.35, 0],
+};
+
+/** Chispas que se sueltan del rayo y se quedan atrás. */
+const PLASMA_TRAIL_SPARKS: EffectConfig = {
+  layer: 'spark',
+  shape: { type: 'sphere', radius: 0.08 },
+  rate: 32,
+  lifetime: [0.25, 0.5],
+  speed: [0.4, 1.8],
+  size: [0.07, 0.12],
+  sizeEnd: 0.2,
+  color: [1, 0.75, 0.85, 1],
+  colorEnd: [1, 0.2, 0.4, 0],
+  gravity: 0.2,
+  drag: 2,
+  stretch: 0.06,
+  fadeCurve: 'easeInQuad',
+};
+
+/** Cola cálida de la bala del jugador. */
+const BULLET_TRAIL_GLOW: EffectConfig = {
+  layer: 'glow',
+  shape: { type: 'sphere', radius: 0.02 },
+  rate: 85,
+  lifetime: [0.25, 0.36],
+  speed: [0, 0.12],
+  size: [0.24, 0.3],
+  sizeEnd: 0.05,
+  color: [1, 0.85, 0.4, 0.55],
+  colorEnd: [1, 0.4, 0.1, 0],
+};
+
+/** Brasas que se desprenden de la bala y caen: el efecto "balístico" de la estela. */
+const BULLET_TRAIL_EMBERS: EffectConfig = {
+  layer: 'spark',
+  shape: { type: 'sphere', radius: 0.05 },
+  rate: 26,
+  lifetime: [0.3, 0.6],
+  speed: [0.3, 1.1],
+  size: [0.06, 0.1],
+  sizeEnd: 0.2,
+  color: [1, 0.8, 0.4, 1],
+  colorEnd: [1, 0.3, 0.05, 0],
+  gravity: 0.9,
+  drag: 1.5,
+  fadeCurve: 'easeInQuad',
+};
+
+export const PLASMA_TRAIL: readonly EffectConfig[] = [PLASMA_TRAIL_GLOW, PLASMA_TRAIL_SPARKS];
+export const BULLET_TRAIL: readonly EffectConfig[] = [BULLET_TRAIL_GLOW, BULLET_TRAIL_EMBERS];
+
+// ---------------------------------------------------------------------------
 // Grupos: varios efectos que se lanzan juntos
 // ---------------------------------------------------------------------------
 
