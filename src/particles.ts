@@ -155,6 +155,8 @@ class Layer {
 export class ParticleEmitter {
   active = true;
   disposed = false;
+  /** Emite una última vez hasta su posición actual y se elimina: así la estela llega hasta el punto de impacto. */
+  finishing = false;
   readonly position: Vec3;
   readonly previous: Vec3;
   readonly direction: Vec3;
@@ -188,9 +190,14 @@ export class ParticleEmitter {
     this.active = false;
   }
 
-  /** Lo quita del sistema en el siguiente update. */
+  /** Lo quita del sistema en el siguiente update, sin emitir más. */
   dispose(): void {
     this.disposed = true;
+  }
+
+  /** Emite el último tramo (de la posición anterior a la actual) en el siguiente update y luego se elimina. */
+  finish(): void {
+    this.finishing = true;
   }
 }
 
@@ -400,13 +407,16 @@ export class ParticleSystem {
         continue;
       }
       if (e.active && e.effect.rate) {
-        e.carry += e.effect.rate * dt;
+        const perFrame = e.effect.rate * dt;
+        const carryBefore = e.carry;
+        e.carry += perFrame;
         const n = Math.floor(e.carry);
         e.carry -= n;
         this.normalize(e.direction, scratchD);
         for (let k = 1; k <= n; k++) {
-          // Reparte las partículas entre la posición anterior y la actual: sin huecos aunque el emisor vaya rápido.
-          const t = k / n;
+          // Cada partícula nace en el instante exacto en que se completó, dentro del cuadro: se reparten a lo largo
+          // del camino recorrido (de la posición anterior a la actual) a la misma distancia entre sí a cualquier FPS.
+          const t = (k - carryBefore) / perFrame;
           const p: Vec3 = [
             lerp(e.previous[0], e.position[0], t),
             lerp(e.previous[1], e.position[1], t),
@@ -418,6 +428,7 @@ export class ParticleSystem {
       e.previous[0] = e.position[0];
       e.previous[1] = e.position[1];
       e.previous[2] = e.position[2];
+      if (e.finishing) this.emitters.delete(e);
     }
 
     for (const layer of this.layers.values()) {

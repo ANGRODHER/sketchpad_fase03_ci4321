@@ -133,8 +133,10 @@ import flowerBad1Url from './textures/flower_bad1.png?url';
 import flowerBad2Url from './textures/flower_bad2.png?url';
 import flowerBad3Url from './textures/flower_bad3.png?url';
 import { ParticleSystem } from './particles';
+import type { ParticleEmitter } from './particles';
 import { debrisPixels, glowPixels, sparkPixels } from './particleTextures';
-import { BULLET_IMPACT, burstGroup, CONFETTI_BURST, EXPLOSION, FIREWORKS, MUZZLE_BLAST, PLASMA_IMPACT, PLASMA_SURFACE_IMPACT, UP } from './effects';
+import { BULLET_IMPACT, BULLET_TRAIL, burstGroup, CONFETTI_BURST, EXPLOSION, FIREWORKS, MUZZLE_BLAST, PLASMA_IMPACT, PLASMA_SURFACE_IMPACT, PLASMA_TRAIL, UP } from './effects';
+import type { EffectConfig } from './particles';
 
 type FF = ReturnType<typeof createFixedFunction>;
 
@@ -201,6 +203,7 @@ const MAX_SCORE = TARGET_POSITIONS.length + ENEMY_POSITIONS.length;
 
 /** Sistema de partículas: se crea en run(), porque necesita el contexto WebGL. */
 let particles!: ParticleSystem;
+let bulletTrails: ParticleEmitter[] = []; // emisores de la estela de la bala del jugador
 const CELEBRATION_SECONDS = 4; // duración de los fuegos artificiales al destruir los 8 objetivos
 
 /**
@@ -217,6 +220,8 @@ interface PlasmaBolt {
   pos: Vec3; // centro del rayo
   vel: Vec3;
   age: number; // segundos desde que salió de la torreta
+  trails: ParticleEmitter[]; // emisores de su estela mientras vuela (vacío si no vuela)
+  friendly: boolean; // true: rayo de prueba (tecla Y), no daña al tanque
 }
 
 const firstShotDelays = () => ENEMY_POSITIONS.map((_, i) => ENEMY_FIRST_SHOT_DELAYS[i] ?? 3);
@@ -244,7 +249,7 @@ const state = {
   enemyTimer: firstShotDelays(), // segundos hasta que cada torreta vuelve a poder cargar
   enemyCharge: ENEMY_POSITIONS.map(() => 0), // 0 = en reposo; > 0 = segundos que lleva cargando
   enemyAimError: ENEMY_POSITIONS.map(() => 0), // radianes entre su cañón y el tanque
-  plasma: Array.from({ length: PLASMA_POOL }, (): PlasmaBolt => ({ active: false, pos: [0, 0, 0], vel: [0, 0, 0], age: 0 })),
+  plasma: Array.from({ length: PLASMA_POOL }, (): PlasmaBolt => ({ active: false, pos: [0, 0, 0], vel: [0, 0, 0], age: 0, trails: [], friendly: false })),
 };
 
 function resetGame(): void {
@@ -265,7 +270,11 @@ function resetGame(): void {
   state.enemyTimer = firstShotDelays();
   state.enemyCharge = ENEMY_POSITIONS.map(() => 0);
   state.enemyAimError = ENEMY_POSITIONS.map(() => 0);
-  for (const bolt of state.plasma) bolt.active = false;
+  for (const bolt of state.plasma) {
+    bolt.active = false;
+    bolt.trails = []; // particles.clear() ya eliminó los emisores
+  }
+  bulletTrails = [];
   state.celebration = 0;
   state.celebrationTimer = 0;
   particles.clear();
@@ -309,6 +318,7 @@ const input = {
   fxSparks: false, // Q
   fxExplosion: false, // E
   fxCelebrate: false, // T
+  fxPlasma: false, // Y
 };
 
 const axis = (positive: string, negative: string) => (keysDown.has(positive) ? 1 : 0) - (keysDown.has(negative) ? 1 : 0);
@@ -326,6 +336,7 @@ function processInput(): void {
   input.fxSparks = keysPressed.has('KeyQ');
   input.fxExplosion = keysPressed.has('KeyE');
   input.fxCelebrate = keysPressed.has('KeyT');
+  input.fxPlasma = keysPressed.has('KeyY');
   if (keysPressed.has('Digit1') || keysPressed.has('Numpad1')) input.selectPower = 1;
   else if (keysPressed.has('Digit2') || keysPressed.has('Numpad2')) input.selectPower = 2;
   else if (keysPressed.has('Digit3') || keysPressed.has('Numpad3')) input.selectPower = 3;
@@ -863,10 +874,11 @@ function enemyMuzzle(world: World, i: number, origin: Vec3, direction: Vec3): vo
 }
 
 /** Saca un rayo libre del conjunto. Su centro empieza medio rayo adelante de la boca: la cola sale justo del cañón. */
-function fireEnemy(origin: Vec3, direction: Vec3): void {
+function fireEnemy(origin: Vec3, direction: Vec3, friendly = false): void {
   const bolt = state.plasma.find((b) => !b.active);
   if (!bolt) return; // todos en el aire: se pierde este disparo
   bolt.active = true;
+  bolt.friendly = friendly;
   bolt.age = 0;
   for (let k = 0; k < 3; k++) {
     bolt.pos[k] = origin[k] + direction[k] * (PLASMA_LENGTH / 2);
@@ -937,6 +949,54 @@ function endPlasma(bolt: PlasmaBolt, kind: PlasmaEnd): void {
 // Efectos de partículas del juego (explosiones, celebración)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Estelas de los proyectiles (emisores continuos anclados)
+// ---------------------------------------------------------------------------
+
+const trailPosition: Vec3 = [0, 0, 0];
+
+/** Crea un emisor continuo por cada efecto del grupo, todos en la misma posición. */
+function attachTrails(group: readonly EffectConfig[], position: Vec3): ParticleEmitter[] {
+  return group.map((effect) => particles.emitter(effect, position, UP));
+}
+
+/** Mueve los emisores a position. */
+function moveTrails(trails: ParticleEmitter[], position: Vec3): void {
+  for (const e of trails) e.moveTo(position);
+}
+
+/** Los emisores emiten su último tramo hasta position y se eliminan. Devuelve la lista vacía. */
+function finishTrails(trails: ParticleEmitter[], position: Vec3): ParticleEmitter[] {
+  for (const e of trails) {
+    e.moveTo(position);
+    e.finish();
+  }
+  return [];
+}
+
+/**
+ * Una vez por cuadro, después de mover los proyectiles: crea la estela cuando un proyectil sale, la mueve
+ * mientras vuela y la cierra cuando termina. La posición de la bala se calcula con su tiempo de vuelo
+ * (no con ballPosition, que puede ser de un disparo anterior si este cuadro no corrió ningún paso).
+ */
+function syncTrails(): void {
+  if (state.flight !== null) {
+    flightPosition(state.flight, trailPosition);
+    if (bulletTrails.length === 0) bulletTrails = attachTrails(BULLET_TRAIL, trailPosition);
+    else moveTrails(bulletTrails, trailPosition);
+  } else if (bulletTrails.length > 0) {
+    bulletTrails = finishTrails(bulletTrails, ballPosition); // ballPosition: donde terminó el último paso
+  }
+  for (const bolt of state.plasma) {
+    if (bolt.active) {
+      if (bolt.trails.length === 0) bolt.trails = attachTrails(PLASMA_TRAIL, bolt.pos);
+      else moveTrails(bolt.trails, bolt.pos);
+    } else if (bolt.trails.length > 0) {
+      bolt.trails = finishTrails(bolt.trails, bolt.pos);
+    }
+  }
+}
+
 /** Suma un punto y lanza la explosión en position. Con los 8 destruidos empieza la celebración. */
 function registerKill(position: readonly [number, number, number], intensity: number): void {
   state.score++;
@@ -983,7 +1043,7 @@ function stepPlasma(): void {
       endPlasma(bolt, 'expired');
     } else if (obstacleBoxes.some((o) => intersectAABB(box, o)[0])) {
       endPlasma(bolt, 'wall');
-    } else if (!state.destroyed && intersectAABB(box, tankHitBox())[0]) {
+    } else if (!bolt.friendly && !state.destroyed && intersectAABB(box, tankHitBox())[0]) {
       endPlasma(bolt, 'tank');
     } else if (bolt.pos[1] <= GROUND_Y + PLASMA_RADIUS) {
       endPlasma(bolt, 'ground');
@@ -1188,7 +1248,14 @@ function update(dt: number, world: World): void {
   updateEnemyFire(dt, world); // usa la boca de cada cañón enemigo, ya actualizada
   state.hitFlash = Math.max(0, state.hitFlash - dt);
   updateCelebration(dt);
-  particles.update(dt);
+
+  // Y: lanza un rayo de plasma desde tu cañón, hacia delante (para ver su estela sin esperar a las torretas).
+  if (input.fxPlasma) {
+    const origin: Vec3 = [0, 0, 0];
+    const direction: Vec3 = [0, 0, 0];
+    muzzleRay(world, origin, direction);
+    fireEnemy(origin, direction, true); // amistoso: no te daña, aunque la boca quede dentro de tu propia caja
+  }
 
   if (input.fire && state.flight === null) {
     const origin: Vec3 = [0, 0, 0];
@@ -1203,6 +1270,8 @@ function update(dt: number, world: World): void {
     stepProjectile(world);
     stepPlasma();
   }
+  syncTrails(); // las estelas siguen a los proyectiles ya movidos...
+  particles.update(dt); // ...y las partículas se simulan al final, con los emisores en su posición de este cuadro
   updateProjectileTransforms(world);
   updatePlasmaTransforms(world);
   updateWorldMatrices(world.root);
