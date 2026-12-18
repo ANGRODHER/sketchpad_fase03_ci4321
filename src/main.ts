@@ -98,6 +98,7 @@ import {
   TANK_MAX_HEALTH,
 } from './constants';
 import type { RGBA } from './constants';
+import easterEggUrl from './textures/W&W - OIIA OIIA (Spinning Cat).mp4'; // Ajusta la ruta a tu archivo .mp4
 import { createSphereData } from './spheres';
 import { createCylinderData } from './cylinders';
 import { createBoxData, createBillboardData, createSkyFaceData, createPlaneData, createQuadData, createTiledBoxData, createTriangleRingData, createWedgeData } from './meshes';
@@ -159,6 +160,49 @@ const clamp = (value: number, min: number, max: number) => Math.min(Math.max(val
 const music = new MusicManager();
 //** Manejador de efectos de sonido. Carga los efectos y los reproduce una sola vez. */
 const sfx = new SoundManager();
+
+// ---------------------------------------------------------------------------
+let isPlayingEasterEgg = false;
+function triggerEasterEgg(stage: HTMLElement): void {
+  if (isPlayingEasterEgg) return;
+  isPlayingEasterEgg = true;
+  music.stop();
+  keysDown.clear();
+  keysPressed.clear();
+  const video = document.createElement('video');
+  video.src = easterEggUrl;
+  video.muted = false;
+  video.volume = 0.75;
+  video.playsInline = true;
+  video.controls = false; // Sin barra de progreso ni pausa
+  video.disablePictureInPicture = true;
+  Object.assign(video.style, {
+    position: 'absolute',
+    inset: '0',
+    width: '100%',
+    height: '100%',
+    objectFit: 'contain',
+    backgroundColor: '#000',
+    zIndex: '9999',
+    pointerEvents: 'auto', // Bloquea clics hacia el canvas
+  });
+  video.addEventListener('contextmenu', (e) => e.preventDefault());
+  video.addEventListener('pause', () => {
+    if (!video.ended) void video.play();
+  });
+  video.addEventListener('ended', () => {
+    video.remove();
+    isPlayingEasterEgg = false;
+    resetGame();
+  });
+  stage.append(video);
+  void video.play().catch(() => {
+    video.remove();
+    isPlayingEasterEgg = false;
+    resetGame();
+  });
+}
+// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // WebGL: contexto, mallas (VAO) y estado fijo
@@ -313,16 +357,36 @@ const keysDown = new Set<string>();
 const keysPressed = new Set<string>();
 const PREVENT_DEFAULT_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
+// ---------------------------------------------------------------------------
+const SECRET_SEQUENCE = ['KeyC', 'KeyA', 'KeyT'] as const;
+const secretBuffer: string[] = [];
+// ---------------------------------------------------------------------------
+
 function setupInput(): void {
   window.addEventListener('keydown', (e) => {
     if (PREVENT_DEFAULT_KEYS.has(e.code)) e.preventDefault();
     if (e.repeat) return; // mantener una tecla cuenta como una pulsación
     keysDown.add(e.code);
     keysPressed.add(e.code);
+    secretBuffer.push(e.code);
+    if (secretBuffer.length > SECRET_SEQUENCE.length) {
+      secretBuffer.shift();
+    }
+    if (
+      secretBuffer.length === SECRET_SEQUENCE.length &&
+      SECRET_SEQUENCE.every((code, i) => secretBuffer[i] === code)
+    ) {
+      secretBuffer.length = 0;
+      const stage = document.getElementById('stage');
+      if (stage) triggerEasterEgg(stage); // Se ejecuta en el mismo gesto de tecla
+    }
   });
   window.addEventListener('keyup', (e) => keysDown.delete(e.code));
   // Si la ventana pierde el foco con una tecla presionada, el keyup nunca llega.
-  window.addEventListener('blur', () => keysDown.clear());
+  window.addEventListener('blur', () => {
+    keysDown.clear();
+    secretBuffer.length = 0;
+  });
 }
 
 /** Lo que el jugador quiere hacer en este frame, ya interpretado. */
@@ -343,6 +407,7 @@ const input = {
   fxCelebrate: false, // T
   fxPlasma: false, // Y
   cycleRain: false, // Tecla L: ligera -> intensa -> apagada
+  easterEgg: false, // algo algo
 };
 
 const axis = (positive: string, negative: string) => (keysDown.has(positive) ? 1 : 0) - (keysDown.has(negative) ? 1 : 0);
@@ -445,6 +510,10 @@ interface Textures {
   flowerBad1: WebGLTexture;
   flowerBad2: WebGLTexture;
   flowerBad3: WebGLTexture;
+  flowerBad4: WebGLTexture;
+  flowerBad5: WebGLTexture;
+  flowerBad6: WebGLTexture;
+  flowerBad7: WebGLTexture;
 }
 
 const lit = (color: RGBA): Material => ({ color, texture: null, lit: true });
@@ -628,18 +697,22 @@ function buildWorld(meshes: Meshes, textures: Textures): World {
 
   const billboardSpecs: BillboardSpec[] = [
     // Árboles
-    { x: 6, z: 6, texture: textures.tree1, scaleX: 2.2, scaleY: 3.0 },
-    { x: -10, z: 8, texture: textures.tree2, scaleX: 2.4, scaleY: 3.2 },
-    { x: 12, z: -11, texture: textures.tree2, scaleX: 2.1, scaleY: 2.9 },
-    { x: -13, z: -9, texture: textures.tree1, scaleX: 2.3, scaleY: 3.1 },
+    { x: 6, z: 10, texture: textures.tree1, scaleX: 4.4, scaleY: 6.0 },
+    { x: -10, z: 8, texture: textures.tree2, scaleX: 4.0, scaleY: 6.0 },
+    { x: 9, z: -13, texture: textures.tree2, scaleX: 3.6, scaleY: 7.2 },
+    { x: -16, z: -7, texture: textures.tree1, scaleX: 3.6, scaleY: 4.2 },
 
     // Flores (más bajas y compactas que los árboles)
-    { x: 3, z: 9, texture: textures.flowerGood1, scaleX: 1.0, scaleY: 1.0 },
-    { x: -5, z: 5, texture: textures.flowerGood2, scaleX: 1.0, scaleY: 1.0 },
-    { x: 8, z: 2, texture: textures.flowerGood3, scaleX: 1.0, scaleY: 1.0 },
-    { x: -8, z: -3, texture: textures.flowerBad1, scaleX: 1.0, scaleY: 1.0 },
-    { x: 4, z: -8, texture: textures.flowerBad2, scaleX: 1.0, scaleY: 1.0 },
-    { x: -3, z: -12, texture: textures.flowerBad3, scaleX: 1.0, scaleY: 1.0 },
+    { x: 3, z: 9, texture: textures.flowerGood1, scaleX: 0.5, scaleY: 0.5 },
+    { x: -5, z: 5, texture: textures.flowerGood2, scaleX: 0.5, scaleY: 0.5 },
+    { x: 8, z: 2, texture: textures.flowerGood3, scaleX: 0.5, scaleY: 0.5 },
+    { x: -8, z: -3, texture: textures.flowerBad1, scaleX: 0.5, scaleY: 0.5 },
+    { x: 4, z: -8, texture: textures.flowerBad2, scaleX: 0.5, scaleY: 0.5 },
+    { x: -3, z: -12, texture: textures.flowerBad3, scaleX: 0.5, scaleY: 0.5 },
+    { x: -2, z: -10, texture: textures.flowerBad4, scaleX: 0.5, scaleY: 0.5 },
+    { x: -6, z: -4, texture: textures.flowerBad5, scaleX: 0.5, scaleY: 0.5 },
+    { x: 1, z: -14, texture: textures.flowerBad6, scaleX: 0.5, scaleY: 0.5 },
+    { x: -9, z: -14, texture: textures.flowerBad7, scaleX: 0.5, scaleY: 0.5 },
   ];
 
   billboardSpecs.forEach((spec, idx) => {
@@ -1542,6 +1615,7 @@ function render(gl: WebGL2RenderingContext, ff: FF, world: World, hud: Hud): voi
 async function run(canvas: HTMLCanvasElement): Promise<void> {
   const gl = getContext(canvas);
   const ff = createFixedFunction(gl, { debug: true });
+  const stage = document.getElementById('stage')!;
   setupState(gl, canvas);
   setupLighting(ff);
   setupInput();
@@ -1598,6 +1672,10 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
     flowerBad1: createTextureFromImage(gl, flowerBad1Img, { nearest: true, flipY: true, repeat: false }),
     flowerBad2: createTextureFromImage(gl, flowerBad2Img, { nearest: true, flipY: true, repeat: false }),
     flowerBad3: createTextureFromImage(gl, flowerBad3Img, { nearest: true, flipY: true, repeat: false }),
+    flowerBad4: createTextureFromImage(gl, flowerBad1Img, { nearest: true, flipY: true, repeat: false }),
+    flowerBad5: createTextureFromImage(gl, flowerBad2Img, { nearest: true, flipY: true, repeat: false }),
+    flowerBad6: createTextureFromImage(gl, flowerBad3Img, { nearest: true, flipY: true, repeat: false }),
+    flowerBad7: createTextureFromImage(gl, flowerBad3Img, { nearest: true, flipY: true, repeat: false }),
   };
 
   // Sistema de partículas: cada capa es una textura + un tipo de mezcla. Las de mezcla alfa (se ordenan
@@ -1640,7 +1718,14 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
     if (last === null) last = now;
     const dt = Math.min((now - last) / 1000, MAX_DT);
     last = now;
+        if (isPlayingEasterEgg) {
+      keysPressed.clear(); // Ignora cualquier tecla pulsada durante el video
+      requestAnimationFrame(frame);
+      return;
+    }
+
     processInput();
+    
     update(dt, world);
     render(gl, ff, world, hud);
     requestAnimationFrame(frame);
