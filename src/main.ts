@@ -128,6 +128,10 @@ import evilRootsUrl from './textures/evil_roots.png?url';
 import evilRoots2Url from './textures/evil_roots2.png?url';
 import floorAlienUrl from './textures/floor_alien.png?url';
 import corruptedFloorUrl from './textures/corruption.png';
+import triangleFloorUrl from './textures/floor1.png?url';
+import energyVeinFloorUrl from './textures/floor2.png?url';
+import diamondFloorUrl from './textures/floor3.png?url';
+import bloomingFlowersUrl from './textures/floor4.png?url';
 import tree1Url from './textures/tree1.png?url';
 import tree2Url from './textures/tree2.png?url';
 import flowerGood1Url from './textures/flower_good1.png?url';
@@ -317,6 +321,7 @@ const state = {
 };
 
 function resetGame(): void {
+  state.camera = 0;
   state.tankX = TANK_START[0];
   state.tankZ = TANK_START[2];
   state.tankYaw = 0;
@@ -498,6 +503,10 @@ interface Textures {
   tank: WebGLTexture;
   floor1: WebGLTexture;
   corruption1: WebGLTexture;
+  triangleFloor: WebGLTexture;
+  energyVeinFloor: WebGLTexture;
+  diamondFloor: WebGLTexture;
+  bloomingFlowers: WebGLTexture;
   evilRoots: WebGLTexture;
   evilRoots2: WebGLTexture;
   evilTower: WebGLTexture;
@@ -750,6 +759,45 @@ function buildWorld(meshes: Meshes, textures: Textures): World {
     });
     root.add(transitionPatch);
   }
+
+  interface FloorPatchSpec {
+    x: number;
+    z: number;
+    texture: WebGLTexture;
+    sizeX: number;
+    sizeZ: number;
+    rotY?: number;
+    uvRepeat?: readonly [number, number];
+  }
+
+  const floorPatches: FloorPatchSpec[] = [
+    // Parches decorativos de flores (cerca de las flores buenas)
+    { x: 3.5, z: 8.5, texture: textures.bloomingFlowers, sizeX: 2.5, sizeZ: 2.5 },
+    { x: -5.5, z: 5.5, texture: textures.bloomingFlowers, sizeX: 2.2, sizeZ: 2.2, rotY: Math.PI / 2 },
+    { x: 7.5, z: 2.5, texture: textures.bloomingFlowers, sizeX: 2.0, sizeZ: 2.0, rotY: Math.PI },
+
+    // Veta de energía (se repite a lo largo de una franja)
+    { x: 0, z: 4, texture: textures.energyVeinFloor, sizeX: 1.5, sizeZ: 8.0, uvRepeat: [1, 5] },
+
+    // Baldosas triangulares y de diamante
+    { x: 0, z: 10, texture: textures.triangleFloor, sizeX: 3.0, sizeZ: 3.0 },
+    { x: -9, z: 9, texture: textures.diamondFloor, sizeX: 2.5, sizeZ: 2.5, rotY: Math.PI / 4 },
+  ];
+
+  floorPatches.forEach((patch, idx) => {
+    const mat: Material = {
+      color: [1, 1, 1, 1],
+      texture: patch.texture,
+      lit: false,
+      uvRepeat: patch.uvRepeat,
+    };
+    const node = part(`parche-suelo-${idx}`, meshes.box, mat, (m) => {
+      mat4.translate(m, m, [patch.x, 0.006, patch.z]);
+      if (patch.rotY) mat4.rotateY(m, m, patch.rotY);
+      mat4.scale(m, m, [patch.sizeX, 0.01, patch.sizeZ]);
+    });
+    root.add(node);
+  });
 
   // Obstáculos (cobertura): cada uno es un nodo con su malla de tamaño real, apoyado en el suelo.
   // La textura es de ladrillo para las paredes y de madera para las cajas; con luz, para que tengan volumen.
@@ -1615,7 +1663,6 @@ function render(gl: WebGL2RenderingContext, ff: FF, world: World, hud: Hud): voi
 async function run(canvas: HTMLCanvasElement): Promise<void> {
   const gl = getContext(canvas);
   const ff = createFixedFunction(gl, { debug: true });
-  const stage = document.getElementById('stage')!;
   setupState(gl, canvas);
   setupLighting(ff);
   setupInput();
@@ -1637,9 +1684,13 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
   loadImage(evilRootsUrl),
   loadImage(evilRoots2Url),
   ]);
-  const [floor1Img, transitionImg] = await Promise.all([  // Carga de texturas de suelos
-  loadImage(floorAlienUrl),
-  loadImage(corruptedFloorUrl),
+  const [floor1Img, transitionImg, triangleFloorImg, energyVeinImg, diamondFloorImg, bloomingFlowersImg] = await Promise.all([ // Carga de texturas de piso
+    loadImage(floorAlienUrl),
+    loadImage(corruptedFloorUrl),
+    loadImage(triangleFloorUrl),
+    loadImage(energyVeinFloorUrl),
+    loadImage(diamondFloorUrl),
+    loadImage(bloomingFlowersUrl),
   ]);
   const [tree1Img, tree2Img, flowerGood1Img, flowerGood2Img, flowerGood3Img, flowerBad1Img, flowerBad2Img, flowerBad3Img] = await Promise.all([ // Carga de texturas de árboles y flores
   loadImage(tree1Url),
@@ -1664,6 +1715,10 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
     evilRoots2: createTextureFromImage(gl, evilRoots2Img, { nearest: true, repeat: true, flipY: false }),
     floor1: createTextureFromImage(gl, floor1Img, { nearest: true, repeat: true, flipY: false }),
     corruption1: createTextureFromImage(gl, transitionImg, { nearest: true, repeat: true, flipY: false }),
+    triangleFloor: createTextureFromImage(gl, triangleFloorImg, { nearest: true, repeat: true, flipY: false }),
+    energyVeinFloor: createTextureFromImage(gl, energyVeinImg, { nearest: true, repeat: true, flipY: false }),
+    diamondFloor: createTextureFromImage(gl, diamondFloorImg, { nearest: true, repeat: true, flipY: false }),
+    bloomingFlowers: createTextureFromImage(gl, bloomingFlowersImg, { nearest: true, repeat: true, flipY: false }),
     tree1: createTextureFromImage(gl, tree1Img, { nearest: true, flipY: true, repeat: false }),
     tree2: createTextureFromImage(gl, tree2Img, { nearest: true, flipY: true, repeat: false }),
     flowerGood1: createTextureFromImage(gl, flowerGood1Img, { nearest: true, flipY: true, repeat: false }),
@@ -1725,7 +1780,7 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
     }
 
     processInput();
-    
+
     update(dt, world);
     render(gl, ff, world, hud);
     requestAnimationFrame(frame);
