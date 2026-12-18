@@ -65,13 +65,7 @@ const ALL_AXES: readonly number[] = [0, 1, 2];
 /** Solo el plano del suelo (x y z): para el tanque, que se empuja siempre de lado y nunca hacia arriba o abajo. */
 export const GROUND_AXES: readonly number[] = [0, 2];
 
-/**
- * Colisión AABB contra AABB. Dos cajas se tocan si se solapan en TODOS los ejes que se revisan
- * (por defecto los tres). Devuelve la tupla (hay colisión, vector de separación). El vector es el
- * desplazamiento más corto que hay que sumarle a la caja a para sacarla de b: se toma el eje con
- * menor solapamiento y el signo según de qué lado de b está el centro de a. Si no hay colisión,
- * el vector es (0, 0, 0). Con axes = GROUND_AXES se ignora la altura y el empuje nunca es vertical.
- */
+
 export function intersectAABB(a: AABB, b: AABB, axes: readonly number[] = ALL_AXES): [boolean, Vec3] {
   const push: Vec3 = [0, 0, 0];
   let smallest = Infinity;
@@ -115,11 +109,7 @@ export function trajectoryPoints(flight: Flight, count: number, obstacles: reado
   }
   return points;
 }
-/**
- * ¿El segmento de a a b atraviesa la caja? Método de las losas (slab): en cada eje se calcula entre qué
- * valores del parámetro t (0 en a, 1 en b) el segmento está dentro del par de planos de la caja; el
- * segmento toca la caja si esos tres intervalos y [0, 1] tienen una parte en común.
- */
+
 export function segmentIntersectsAABB(a: Vec3, b: Vec3, box: AABB): boolean {
   let tMin = 0;
   let tMax = 1;

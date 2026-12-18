@@ -165,7 +165,6 @@ const music = new MusicManager();
 //** Manejador de efectos de sonido. Carga los efectos y los reproduce una sola vez. */
 const sfx = new SoundManager();
 
-// ---------------------------------------------------------------------------
 let isPlayingEasterEgg = false;
 function triggerEasterEgg(stage: HTMLElement): void {
   if (isPlayingEasterEgg) return;
@@ -206,11 +205,8 @@ function triggerEasterEgg(stage: HTMLElement): void {
     resetGame();
   });
 }
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
 // WebGL: contexto, mallas (VAO) y estado fijo
-// ---------------------------------------------------------------------------
 
 function getContext(canvas: HTMLCanvasElement): WebGL2RenderingContext {
   const gl = canvas.getContext('webgl2');
@@ -255,9 +251,7 @@ function setupLighting(ff: FF): void {
   ff.setProjectionMatrix(projection);
 }
 
-// ---------------------------------------------------------------------------
 // Estado del juego
-// ---------------------------------------------------------------------------
 
 /** 0 = tercera persona, 1 = cenital, 2 = primera persona. La tecla C las recorre en ese orden. */
 type CameraMode = 0 | 1 | 2;
@@ -269,10 +263,7 @@ let particles!: ParticleSystem;
 let bulletTrails: ParticleEmitter[] = []; // emisores de la estela de la bala del jugador
 const CELEBRATION_SECONDS = 4; // duración de los fuegos artificiales al destruir los 8 objetivos
 
-/**
- * Estado del anillo triangular, en coordenadas locales del tanque. Se suaviza hacia un objetivo que depende
- * de la velocidad del tanque, así se retrasa al arrancar y vuelve solo al centro al frenar.
- */
+
 const ring = { spin: 0, offsetX: 0, offsetZ: 0, tiltX: 0, tiltZ: 0 };
 /** Velocidad del tanque en sus ejes locales (unidades/s) y de giro (radianes/s), medidas en moveTank. */
 const tankMotion = { velLocalX: 0, velLocalZ: 0, yawRate: 0 };
@@ -281,7 +272,7 @@ const tankMotion = { velLocalX: 0, velLocalZ: 0, yawRate: 0 };
 type RainMode = 0 | 1 | 2;
 let rainEmitter: ParticleEmitter | null = null;
 
-/** Un rayo de plasma de una torreta enemiga. Hay un conjunto fijo (PLASMA_POOL): active = false significa libre. */
+/** Un rayo de plasma de una torreta enemiga.  */
 interface PlasmaBolt {
   active: boolean;
   pos: Vec3; // centro del rayo
@@ -354,18 +345,14 @@ function resetGame(): void {
   Object.assign(tankMotion, { velLocalX: 0, velLocalZ: 0, yawRate: 0 });
 }
 
-// ---------------------------------------------------------------------------
 // Entrada: teclas sostenidas (keysDown) y pulsaciones de un frame (keysPressed), por KeyboardEvent.code
-// ---------------------------------------------------------------------------
 
 const keysDown = new Set<string>();
 const keysPressed = new Set<string>();
 const PREVENT_DEFAULT_KEYS = new Set(['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
-// ---------------------------------------------------------------------------
 const SECRET_SEQUENCE = ['KeyC', 'KeyA', 'KeyT'] as const;
 const secretBuffer: string[] = [];
-// ---------------------------------------------------------------------------
 
 function setupInput(): void {
   window.addEventListener('keydown', (e) => {
@@ -394,7 +381,7 @@ function setupInput(): void {
   });
 }
 
-/** Lo que el jugador quiere hacer en este frame, ya interpretado. */
+
 const input = {
   move: 0, // W +1 avanza, S -1 retrocede
   turn: 0, // A +1 gira a la izquierda, D -1 a la derecha
@@ -447,9 +434,7 @@ function processInput(): void {
   keysPressed.clear();
 }
 
-// ---------------------------------------------------------------------------
 // Árbol de escena
-// ---------------------------------------------------------------------------
 
 interface World {
   root: SceneNode;
@@ -799,8 +784,7 @@ function buildWorld(meshes: Meshes, textures: Textures): World {
     root.add(node);
   });
 
-  // Obstáculos (cobertura): cada uno es un nodo con su malla de tamaño real, apoyado en el suelo.
-  // La textura es de ladrillo para las paredes y de madera para las cajas; con luz, para que tengan volumen.
+
   const obstacleGroup = new SceneNode('obstaculos');
   OBSTACLES.forEach((spec, i) => {
     const material: Material = {
@@ -862,11 +846,9 @@ function buildWorld(meshes: Meshes, textures: Textures): World {
   return { root, skybox, billboards, ...tankParts, bullet, previewDots, targets, enemies, plasma, tankMaterial };
 }
 
-// ---------------------------------------------------------------------------
 // Simulación
-// ---------------------------------------------------------------------------
 
-/** Caja de colisión de cada torreta enemiga (su base cilíndrica envuelta en una AABB). */
+/** Caja de colisión de cada torreta enemiga. */
 const enemyBoxes: AABB[] = ENEMY_POSITIONS.map((p) =>
   aabbFromCenter([p[0], p[1] + ENEMY_BASE_HEIGHT / 2, p[2]], [ENEMY_BASE_RADIUS, ENEMY_BASE_HEIGHT / 2, ENEMY_BASE_RADIUS]),
 );
@@ -897,9 +879,7 @@ function moveTank(dt: number): void {
   state.tankX += f[0] * input.move * TANK_SPEED * dt;
   state.tankZ += f[2] * input.move * TANK_SPEED * dt;
 
-  // Colisión con las torretas enemigas y con los obstáculos. Se revisa solo el plano del suelo (GROUND_AXES):
-  // el empuje es siempre en x o z. Como el empuje saca al tanque por el eje de menor solape y el otro eje
-  // sigue avanzando, el tanque se desliza a lo largo de las paredes en vez de quedarse pegado.
+ 
   for (const box of [...aliveEnemyBoxes(), ...obstacleBoxes]) {
     const tankBox = aabbFromCenter([state.tankX, 0, state.tankZ], [TANK_HALF_EXTENT, 10, TANK_HALF_EXTENT]);
     const [hit, push] = intersectAABB(tankBox, box, GROUND_AXES);
@@ -923,11 +903,7 @@ function moveTank(dt: number): void {
   }
 }
 
-/**
- * Inercia del anillo. Objetivos: desplazamiento opuesto a la velocidad local, inclinación opuesta al empuje
- * y giro opuesto al del tanque. El desplazamiento y la inclinación se acercan a su objetivo con un suavizado
- * exponencial (independiente de los FPS); sin movimiento el objetivo es 0 y el anillo vuelve al centro.
- */
+
 function updateRing(dt: number): void {
   ring.spin -= RING_COUNTER_SPIN * tankMotion.yawRate * dt;
   const k = 1 - Math.exp(-RING_RESPONSE * dt);
@@ -995,13 +971,6 @@ function muzzleRay(world: World, origin: Vec3, direction: Vec3): void {
   origin[1] = m[13] + dir[1] * BULLET_RADIUS;
   origin[2] = m[14] + dir[2] * BULLET_RADIUS;
 }
-
-// ---------------------------------------------------------------------------
-// Ataque de plasma de las torretas enemigas
-//   Cada torreta espera su turno, CARGA (la boca brilla: es la advertencia) y dispara un rayo en la dirección
-//   en la que apunta su cañón. El rayo no se adelanta al tanque, así que moverse de lado lo esquiva. Los
-//   obstáculos lo bloquean (cobertura), igual que a la bala del jugador.
-// ---------------------------------------------------------------------------
 
 /** Caja donde un rayo cuenta como impacto en el tanque. A diferencia de la de colisión del suelo, incluye la altura. */
 const tankHitBox = (): AABB =>
@@ -1094,13 +1063,9 @@ function endPlasma(bolt: PlasmaBolt, kind: PlasmaEnd): void {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Efectos de partículas del juego (explosiones, celebración)
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
 // Estelas de los proyectiles (emisores continuos anclados)
-// ---------------------------------------------------------------------------
 
 const trailPosition: Vec3 = [0, 0, 0];
 
@@ -1123,11 +1088,7 @@ function finishTrails(trails: ParticleEmitter[], position: Vec3): ParticleEmitte
   return [];
 }
 
-/**
- * Una vez por cuadro, después de mover los proyectiles: crea la estela cuando un proyectil sale, la mueve
- * mientras vuela y la cierra cuando termina. La posición de la bala se calcula con su tiempo de vuelo
- * (no con ballPosition, que puede ser de un disparo anterior si este cuadro no corrió ningún paso).
- */
+
 function syncTrails(): void {
   if (state.flight !== null) {
     flightPosition(state.flight, trailPosition);
@@ -1207,10 +1168,7 @@ const plasmaSide: Vec3 = [1, 0, 0];
 const plasmaTail: Vec3 = [0, 0, 0];
 const plasmaTip: Vec3 = [0, 0, 0];
 
-/**
- * Coloca los dos nodos de cada rayo activo. targetTo(cola, punta) deja el eje -Z del cilindro apuntando a lo
- * largo de la velocidad; después se escala a [radio, radio, largo]. El halo es un poco más largo que el núcleo.
- */
+
 function updatePlasmaTransforms(world: World): void {
   world.plasma.forEach(({ core, halo }, i) => {
     const bolt = state.plasma[i];
@@ -1261,7 +1219,6 @@ function stepProjectile(world: World): void {
   flightPosition(flight, ballPosition);
 
   // Los obstáculos bloquean el disparo: la bala se detiene y el disparo vuelve a estar disponible.
-  // Se revisan primero: una caja o pared delante de un objetivo lo protege (cobertura).
   const bulletAabb = bulletBox(ballPosition);
   for (const obstacle of obstacleBoxes) {
     if (intersectAABB(bulletAabb, obstacle)[0]) {
@@ -1390,9 +1347,7 @@ function previewPoints(world: World): Vec3[] {
   return trajectoryPoints(createFlight(origin, direction, state.powerLevel), PREVIEW_POINTS_COUNT, [...aliveEnemyBoxes(), ...obstacleBoxes]);
 }
 
-// ---------------------------------------------------------------------------
 // Lluvia (llueve sobre mojado: partículas y emisores continuos)
-// ---------------------------------------------------------------------------
 
 function setRainMode(mode: RainMode): void {
   state.rainMode = mode;
@@ -1461,9 +1416,7 @@ function update(dt: number, world: World): void {
   updateWorldMatrices(world.root);
 }
 
-// ---------------------------------------------------------------------------
 // Cámaras
-// ---------------------------------------------------------------------------
 
 const view = mat4.create();
 
@@ -1489,9 +1442,7 @@ function updateCamera(ff: FF, world: World): void {
   ff.setViewMatrix(view);
 }
 
-// ---------------------------------------------------------------------------
 // Render
-// ---------------------------------------------------------------------------
 
 const normalMatrix = mat3.create();
 const drawList: SceneNode[] = [];
@@ -1656,9 +1607,7 @@ function render(gl: WebGL2RenderingContext, ff: FF, world: World, hud: Hud): voi
   hud.render(ff, projection);
 }
 
-// ---------------------------------------------------------------------------
 // Arranque
-// ---------------------------------------------------------------------------
 
 async function run(canvas: HTMLCanvasElement): Promise<void> {
   const gl = getContext(canvas);

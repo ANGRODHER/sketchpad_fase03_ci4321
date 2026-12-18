@@ -59,10 +59,7 @@ function group(name: string, x: number, y: number): SceneNode {
 /** Ancho en pixeles de un texto a cierta escala (sin el espacio sobrante después de la última letra). */
 const textWidth = (text: string, scale: number) => (text.length * GLYPH_WIDTH - 1) * scale;
 
-/**
- * Texto: un nodo por letra, cada uno muestra su celda del atlas de la fuente mediante uvRect (matriz de textura).
- * Debajo va una copia oscura desplazada que hace de sombra. align: 0 izquierda, 0.5 centro, 1 derecha.
- */
+
 class HudText {
   readonly node: SceneNode;
   private current = '';
@@ -173,7 +170,7 @@ export class Hud {
       healthPanel.add(cell);
     }
 
-    // Centro: mensaje cuando el tanque es destruido. Oculto hasta entonces.
+    // Centro: mensaje cuando el tanque es destruido.
     const overTitle = new HudText(quad, this.textures.font, 6, [1, 0.35, 0.3, 1], 0.5);
     overTitle.set('TANQUE DESTRUIDO');
     const overHint = new HudText(quad, this.textures.font, 3, HUD_VALUE_COLOR, 0.5);

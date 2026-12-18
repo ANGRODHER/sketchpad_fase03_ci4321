@@ -1,7 +1,4 @@
-// Interpolaciones no lineales (funciones de suavizado, "easing"). Solo usan Math.
-// Cada una recibe t en [0, 1] (avance de la transición) y devuelve el avance "curvado", también en [0, 1]
-// (easeOutBack se pasa un poco de 1 a propósito: rebasa y vuelve). Con lerp(a, b, ease(t)) la
-// transición de a a b ya no es a velocidad constante.
+// Interpolaciones no lineales 
 
 export type Easing = (t: number) => number;
 
@@ -22,7 +19,7 @@ export const easeOutCubic: Easing = (t) => 1 - Math.pow(1 - t, 3);
 /** Lento al principio y al final, rápido en el medio: transiciones de cámara. */
 export const easeInOutCubic: Easing = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-/** Curva en S suave (3t² - 2t³). */
+/** Curva en S suave. */
 export const smoothstep: Easing = (t) => t * t * (3 - 2 * t);
 
 /** Se pasa un poco del destino y vuelve (rebasa ≈ 10 %): da sensación de elasticidad. */

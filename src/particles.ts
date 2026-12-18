@@ -1,13 +1,6 @@
 // Sistema de partículas propio, al estilo de Shuriken (Unity), SIN shaders propios.
 //
-// Cómo funciona sin tocar FF:
-//  - La simulación (mover, envejecer, rebotar) es JavaScript puro, en CPU.
-//  - Cada partícula es un cuadrado que mira siempre a la cámara en los TRES ejes (billboard esférico): sus
-//    cuatro esquinas se calculan con los ejes "derecha" y "arriba" de la matriz de vista.
-//  - Todas las partículas de una capa se escriben en UN solo buffer dinámico y se dibujan con UNA llamada
-//    (ff.drawElements). El color y el alfa viajan por vértice (ATTRIB.COLOR) y FF, sin iluminación, los
-//    multiplica por la textura. La mezcla (aditiva o alfa) se configura con gl.blendFunc, fuera de FF.
-//  - Un efecto (chispas, humo, explosión…) NO es código: es un objeto EffectConfig con parámetros.
+
 import { ATTRIB, LIGHTING, TEXTURE_2D, TEXTURE_UNIT } from './vendor/ff/ff';
 import type { FixedFunction } from './vendor/ff/ff';
 import { GRAVITY, GROUND_Y } from './constants';
@@ -472,11 +465,7 @@ export class ParticleSystem {
     }
   }
 
-  /**
-   * Escribe en cada capa los vértices de sus partículas (cuatro esquinas por partícula).
-   * Billboard esférico: las esquinas salen del centro ± los ejes derecha y arriba de la cámara, que son
-   * la primera y segunda FILA de la parte de rotación de la matriz de vista (view[0,4,8] y view[1,5,9]).
-   */
+  
   prepare(view: ArrayLike<number>): void {
     const rx = view[0];
     const ry = view[4];

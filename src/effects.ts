@@ -1,5 +1,5 @@
 // Efectos de partículas = datos. Todos usan el mismo ParticleSystem; solo cambian estos parámetros.
-// Familia 1: ráfagas balísticas y de impulso (chispas, explosiones, escombros, fuegos artificiales, confeti).
+
 import type { RGBA } from './constants';
 import type { EffectConfig, ParticleSystem, Point } from './particles';
 import type { Vec3 } from './physics';
@@ -7,15 +7,7 @@ import type { Vec3 } from './physics';
 export const UP: Vec3 = [0, 1, 0];
 export const DOWN: Vec3 = [0, -1, 0];
 
-// Capas que estos efectos necesitan (se crean en main.ts, con su textura):
-//   'glow'   aditiva: destellos y bolas de fuego (círculo suave)
-//   'spark'  aditiva: chispas (punto brillante estirable)
-//   'debris' alfa:    escombros y confeti (cuadritos de pixel art)
-
-
-// ---------------------------------------------------------------------------
 // Lluvia: partículas continuas que se generan desde el cielo.
-// ---------------------------------------------------------------------------
 
 /** Lluvia artificial suave: gotas finas y espaciadas de blanco neón. */
 export const RAIN_LIGHT: EffectConfig = {
@@ -45,9 +37,7 @@ export const RAIN_HEAVY: EffectConfig = {
   stretch: 0.45,
 };
 
-// ---------------------------------------------------------------------------
 // Chispas de impacto (el plasma contra el tanque, la bala contra el suelo o una pared)
-// ---------------------------------------------------------------------------
 
 /** Chispas rojizas del plasma: salen en un cono hacia atrás del rayo. */
 const PLASMA_SPARKS: EffectConfig = {
@@ -98,9 +88,7 @@ const BULLET_SPARKS: EffectConfig = {
   fadeCurve: 'easeInQuad',
 };
 
-// ---------------------------------------------------------------------------
 // Fogonazo del cañón del jugador
-// ---------------------------------------------------------------------------
 
 const MUZZLE_SPARKS: EffectConfig = {
   layer: 'spark',
@@ -130,9 +118,7 @@ const MUZZLE_FLASH: EffectConfig = {
   sizeCurve: 'easeOutQuad',
 };
 
-// ---------------------------------------------------------------------------
 // Explosión: destello + bola de fuego + chispas + escombros
-// ---------------------------------------------------------------------------
 
 const EXPLOSION_FLASH: EffectConfig = {
   layer: 'glow',
@@ -196,9 +182,7 @@ const EXPLOSION_DEBRIS: EffectConfig = {
   fadeCurve: 'easeInCubic', // se mantienen opacos y se desvanecen al final
 };
 
-// ---------------------------------------------------------------------------
 // Celebración: fuegos artificiales y confeti
-// ---------------------------------------------------------------------------
 
 const FIREWORK_COLORS: readonly RGBA[] = [
   [1, 0.3, 0.3, 1],
@@ -257,12 +241,7 @@ const CONFETTI: EffectConfig = {
   fadeCurve: 'easeInCubic',
 };
 
-// ---------------------------------------------------------------------------
-// Familia 2: estelas (emisores continuos anclados a un proyectil en movimiento)
-//   El emisor se mueve con el proyectil y reparte las partículas a lo largo del camino recorrido en cada
-//   cuadro; cada una nace quieta y se apaga sola, así que la "cola" es la huella que va dejando.
-// ---------------------------------------------------------------------------
-
+// Familia 2: estelas 
 /** Cola luminosa del rayo de plasma: una cadena de destellos que se encogen y se apagan. */
 const PLASMA_TRAIL_GLOW: EffectConfig = {
   layer: 'glow',
@@ -325,9 +304,7 @@ const BULLET_TRAIL_EMBERS: EffectConfig = {
 export const PLASMA_TRAIL: readonly EffectConfig[] = [PLASMA_TRAIL_GLOW, PLASMA_TRAIL_SPARKS];
 export const BULLET_TRAIL: readonly EffectConfig[] = [BULLET_TRAIL_GLOW, BULLET_TRAIL_EMBERS];
 
-// ---------------------------------------------------------------------------
 // Grupos: varios efectos que se lanzan juntos
-// ---------------------------------------------------------------------------
 
 export const PLASMA_IMPACT: readonly EffectConfig[] = [PLASMA_FLASH, PLASMA_SPARKS];
 export const PLASMA_SURFACE_IMPACT: readonly EffectConfig[] = [PLASMA_SPARKS];
@@ -336,10 +313,7 @@ export const MUZZLE_BLAST: readonly EffectConfig[] = [MUZZLE_FLASH, MUZZLE_SPARK
 export const EXPLOSION: readonly EffectConfig[] = [EXPLOSION_FLASH, EXPLOSION_FIREBALL, EXPLOSION_SPARKS, EXPLOSION_DEBRIS];
 export const CONFETTI_BURST: readonly EffectConfig[] = [CONFETTI];
 
-/**
- * Lanza todos los efectos de un grupo en position. `intensity` multiplica la cantidad de partículas de cada
- * ráfaga (1 = normal; 0.5 = mitad; 1.6 = explosión grande).
- */
+
 export function burstGroup(
   system: ParticleSystem,
   group: readonly EffectConfig[],
