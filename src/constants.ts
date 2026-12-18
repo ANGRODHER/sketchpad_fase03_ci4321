@@ -20,6 +20,7 @@ export const NORMAL_OFFSET_BYTES = 3 * 4;
 export const UV_OFFSET_BYTES = 6 * 4;
 
 export const MUSIC_VOLUME = 0.15;
+export const SFX_VOLUME = 0.3;
 
 // ---------------------------------------------------------------------------
 // Escenario

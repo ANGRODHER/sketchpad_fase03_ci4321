@@ -51,6 +51,7 @@ import {
   RING_TILT_MAX_DEG,
   RING_TILT_PER_SPEED_DEG,
   RING_TILT_PER_TURN_DEG,
+  SFX_VOLUME,
   SIM_STEP,
   SKYBOX_SIZE,
   SKY_REPEAT,
@@ -139,8 +140,13 @@ import type { ParticleEmitter } from './particles';
 import { debrisPixels, glowPixels, sparkPixels } from './particleTextures';
 import { BULLET_IMPACT, BULLET_TRAIL, burstGroup, CONFETTI_BURST, DOWN, EXPLOSION, FIREWORKS, MUZZLE_BLAST, PLASMA_IMPACT, PLASMA_SURFACE_IMPACT, PLASMA_TRAIL, RAIN_HEAVY, RAIN_LIGHT, UP } from './effects';
 import type { EffectConfig } from './particles';
-import { MusicManager } from './audio';
-import bgmUrl from './music/15. Artificial Rain.mp3?url'; // from Lorn's Lure Original Soundtrack, composed by PHRAKTURE. For no comercial use only.
+import { MusicManager, SoundManager } from './audio';
+import bgmUrl from './music/15. Artificial Rain.mp3?url'; // from Lorn's Lure Original Soundtrack, composed by PHRAKTURE. For non comercial use only.
+import winUrl from './music/Persona 4 - Specialist.mp3?url'; // from Persona 4 Original Soundtrack, composed by Shoji Meguro. For non comercial use only.
+import loseUrl from './music/Simon and Garfunkel - The Sound of Silence (1966).mp3?url'; // Composed by Simon and Garfunkel. For non comercial use only.
+import tankShootUrl from './sound/AT-AT Blaster Cannon Sound Effect.mp3?url'; // from Star Wars: The Force Awakens. For non comercial use only.
+import enemyShootUrl from './sound/Star Wars AAT Blaster Cannon Sound Effect.mp3?url'; // from Star Wars: The Clone Wars. For non comercial use only.
+import destroyUrl from './sound/Electricity Blast - Sound Effect For Editing.mp3?url'; // from: https://www.youtube.com/watch?v=6g8k1z7x5sY. For non comercial use only.
 
 type FF = ReturnType<typeof createFixedFunction>;
 
@@ -149,8 +155,10 @@ const DEG = Math.PI / 180;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
-//** Manejador de música de fondo. Carga el audio y lo reproduce en bucle.*/
+//** Manejador de música de fondo. Carga el audio y lo reproduce en bucle (o no).*/
 const music = new MusicManager();
+//** Manejador de efectos de sonido. Carga los efectos y los reproduce una sola vez. */
+const sfx = new SoundManager();
 
 // ---------------------------------------------------------------------------
 // WebGL: contexto, mallas (VAO) y estado fijo
@@ -291,6 +299,8 @@ function resetGame(): void {
   state.celebrationTimer = 0;
   particles.clear();
   rainEmitter = null;
+  void music.play('bgm', MUSIC_VOLUME, true);
+  setRainMode(1);
   Object.assign(ring, { spin: 0, offsetX: 0, offsetZ: 0, tiltX: 0, tiltZ: 0 });
   Object.assign(tankMotion, { velLocalX: 0, velLocalZ: 0, yawRate: 0 });
 }
@@ -899,6 +909,7 @@ function fireEnemy(origin: Vec3, direction: Vec3, friendly = false): void {
     bolt.pos[k] = origin[k] + direction[k] * (PLASMA_LENGTH / 2);
     bolt.vel[k] = direction[k] * PLASMA_SPEED;
   }
+  sfx.play('enemyShoot', SFX_VOLUME * 0.8, 0.08);
 }
 
 function updateEnemyFire(dt: number, world: World): void {
@@ -952,6 +963,8 @@ function endPlasma(bolt: PlasmaBolt, kind: PlasmaEnd): void {
     if (state.health === 0) {
       state.destroyed = true;
       burstGroup(particles, EXPLOSION, [state.tankX, HOVER_HEIGHT + 0.3, state.tankZ], UP, 1.6);
+      setRainMode(2);
+      void music.play('lose', MUSIC_VOLUME * 2, false);
     }
   } else if (kind === 'wall') {
     burstGroup(particles, PLASMA_SURFACE_IMPACT, bolt.pos, back);
@@ -1016,10 +1029,12 @@ function syncTrails(): void {
 function registerKill(position: readonly [number, number, number], intensity: number): void {
   state.score++;
   burstGroup(particles, EXPLOSION, position, UP, intensity);
+  sfx.play('destroy', SFX_VOLUME * Math.min(intensity, 1.2), 0.05);
   if (state.score === MAX_SCORE) startCelebration();
 }
 
 function startCelebration(): void {
+  void music.play('win', MUSIC_VOLUME * 2, false);
   state.celebration = CELEBRATION_SECONDS;
   state.celebrationTimer = 0;
   burstGroup(particles, CONFETTI_BURST, [state.tankX, 1.5, state.tankZ], UP);
@@ -1309,6 +1324,7 @@ function update(dt: number, world: World): void {
     muzzleRay(world, origin, direction);
     state.flight = createFlight(origin, direction, state.powerLevel);
     burstGroup(particles, MUZZLE_BLAST, origin, direction);
+    sfx.play('tankShoot', SFX_VOLUME, 0.06);
   }
   accumulator += dt;
   while (accumulator >= SIM_STEP) {
@@ -1530,7 +1546,14 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
   setupLighting(ff);
   setupInput();
 
-  music.load(bgmUrl); // Carga de música de fondo
+  await Promise.all([
+    music.load('bgm', bgmUrl),
+    music.load('win', winUrl),
+    music.load('lose', loseUrl),
+    sfx.load('tankShoot', tankShootUrl),
+    sfx.load('enemyShoot', enemyShootUrl),
+    sfx.load('destroy', destroyUrl),
+  ]);
 
   const skyImage = await loadImage(skyboxUrl);  // Carga de skybox
   const tankImage = await loadImage(tankTextureUrl);  // Carga de textura del tanque
@@ -1603,13 +1626,14 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
   const hud = new Hud(gl, createMesh(gl, createQuadData(false)));
 
   // La música de fondo no puede empezar a sonar hasta que el usuario haga click o toque la pantalla.
-  const startMusic = () => {
-    music.play(MUSIC_VOLUME);
-    window.removeEventListener('pointerdown', startMusic);
-    window.removeEventListener('keydown', startMusic);
+  const startAudio = () => {
+    void music.unlockAndStart(MUSIC_VOLUME);
+    void sfx.unlock();
+    window.removeEventListener('pointerdown', startAudio);
+    window.removeEventListener('keydown', startAudio);
   };
-  window.addEventListener('pointerdown', startMusic);
-  window.addEventListener('keydown', startMusic);
+  window.addEventListener('pointerdown', startAudio);
+  window.addEventListener('keydown', startAudio);
 
   let last: number | null = null;
   function frame(now: number): void {
