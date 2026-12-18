@@ -34,6 +34,7 @@ import {
   HOVER_FREQUENCY,
   HOVER_HEIGHT,
   HULL_SIZE,
+  MUSIC_VOLUME,
   NEAR,
   NORMAL_OFFSET_BYTES,
   NOSE_LENGTH,
@@ -135,6 +136,8 @@ import flowerBad3Url from './textures/flower_bad3.png?url';
 import { ParticleSystem } from './particles';
 import { debrisPixels, glowPixels, sparkPixels } from './particleTextures';
 import { BULLET_IMPACT, burstGroup, CONFETTI_BURST, EXPLOSION, FIREWORKS, MUZZLE_BLAST, PLASMA_IMPACT, PLASMA_SURFACE_IMPACT, UP } from './effects';
+import { MusicManager } from './audio';
+import bgmUrl from './music/15. Artificial Rain.mp3?url'; // from Lorn's Lure Original Soundtrack, composed by PHRAKTURE. For no comercial use only.
 
 type FF = ReturnType<typeof createFixedFunction>;
 
@@ -142,6 +145,9 @@ const MAX_DT = 0.1; // segundos
 const DEG = Math.PI / 180;
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
+
+//** Manejador de música de fondo. Carga el audio y lo reproduce en bucle.*/
+const music = new MusicManager();
 
 // ---------------------------------------------------------------------------
 // WebGL: contexto, mallas (VAO) y estado fijo
@@ -1414,6 +1420,8 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
   setupLighting(ff);
   setupInput();
 
+  music.load(bgmUrl); // Carga de música de fondo
+
   const skyImage = await loadImage(skyboxUrl);  // Carga de skybox
   const tankImage = await loadImage(tankTextureUrl);  // Carga de textura del tanque
   const [evilTowerImg, evilTower2Img, evilRootsImg, evilRoots2Img] = await Promise.all([  // Carga de texturas de enemigos
@@ -1483,6 +1491,15 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
   };
   const world = buildWorld(meshes, textures);
   const hud = new Hud(gl, createMesh(gl, createQuadData(false)));
+
+  // La música de fondo no puede empezar a sonar hasta que el usuario haga click o toque la pantalla.
+  const startMusic = () => {
+    music.play(MUSIC_VOLUME);
+    window.removeEventListener('pointerdown', startMusic);
+    window.removeEventListener('keydown', startMusic);
+  };
+  window.addEventListener('pointerdown', startMusic);
+  window.addEventListener('keydown', startMusic);
 
   let last: number | null = null;
   function frame(now: number): void {
