@@ -5,11 +5,45 @@ import type { EffectConfig, ParticleSystem, Point } from './particles';
 import type { Vec3 } from './physics';
 
 export const UP: Vec3 = [0, 1, 0];
+export const DOWN: Vec3 = [0, -1, 0];
 
 // Capas que estos efectos necesitan (se crean en main.ts, con su textura):
 //   'glow'   aditiva: destellos y bolas de fuego (círculo suave)
 //   'spark'  aditiva: chispas (punto brillante estirable)
 //   'debris' alfa:    escombros y confeti (cuadritos de pixel art)
+
+
+// ---------------------------------------------------------------------------
+// Lluvia: partículas continuas que se generan desde el cielo.
+// ---------------------------------------------------------------------------
+
+/** Lluvia artificial suave: gotas finas y espaciadas de blanco neón. */
+export const RAIN_LIGHT: EffectConfig = {
+  layer: 'spark',
+  shape: { type: 'disc', radius: 22 },
+  rate: 160,
+  lifetime: [1.4, 1.8],
+  speed:[14, 18],
+  size: [0.04, 0.06],
+  sizeEnd: 1.0,
+  color: [0.85, 0.96, 1.0, 0.75],
+  colorEnd: [0.85, 0.96, 1.0, 0.45],
+  stretch: 0.35, // Estira la partícula verticalmente según su velocidad
+};
+
+/** Lluvia artificial intensa: mayor densidad, caída más rápida y trazos más largos. */
+export const RAIN_HEAVY: EffectConfig = {
+  layer: 'spark',
+  shape: { type: 'disc', radius: 22 },
+  rate: 550,
+  lifetime: [1.1, 1.4],
+  speed:[20, 26],
+  size: [0.05, 0.08],
+  sizeEnd: 1.0,
+  color: [0.9, 0.98, 1.0, 0.95],
+  colorEnd: [0.9, 0.98, 1.0, 0.65],
+  stretch: 0.45,
+};
 
 // ---------------------------------------------------------------------------
 // Chispas de impacto (el plasma contra el tanque, la bala contra el suelo o una pared)

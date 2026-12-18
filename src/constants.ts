@@ -8,6 +8,7 @@ export const CLEAR_COLOR: RGBA = [0x14 / 255, 0x1a / 255, 0x33 / 255, 1];
 /** Skybox: 6 caras de 512x512, en el orden +X, -X, +Y, -Y, +Z, -Z. Se dibuja con UNPACK_FLIP_Y = false.*/
 export const SKYBOX_SIZE = 120;
 export const SKY_REPEAT = 8; // cuántas veces se repite la textura del cielo en cada cara del skybox
+export const RAIN_HEIGHT = 18; // altura a la que se generan las gotas de lluvia (y donde desaparecen)
 
 /** Tamaño del buffer de dibujo, 4:3. El CSS escala el canvas; el buffer queda fijo. */
 export const CANVAS_WIDTH = 1024;

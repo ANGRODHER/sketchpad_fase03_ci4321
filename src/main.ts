@@ -41,6 +41,7 @@ import {
   OBSTACLES,
   PREVIEW_POINTS_COUNT,
   PREVIEW_RADIUS,
+  RAIN_HEIGHT,
   RING_COUNTER_SPIN,
   RING_INNER,
   RING_LAG,
@@ -136,7 +137,7 @@ import flowerBad3Url from './textures/flower_bad3.png?url';
 import { ParticleSystem } from './particles';
 import type { ParticleEmitter } from './particles';
 import { debrisPixels, glowPixels, sparkPixels } from './particleTextures';
-import { BULLET_IMPACT, BULLET_TRAIL, burstGroup, CONFETTI_BURST, EXPLOSION, FIREWORKS, MUZZLE_BLAST, PLASMA_IMPACT, PLASMA_SURFACE_IMPACT, PLASMA_TRAIL, UP } from './effects';
+import { BULLET_IMPACT, BULLET_TRAIL, burstGroup, CONFETTI_BURST, DOWN, EXPLOSION, FIREWORKS, MUZZLE_BLAST, PLASMA_IMPACT, PLASMA_SURFACE_IMPACT, PLASMA_TRAIL, RAIN_HEAVY, RAIN_LIGHT, UP } from './effects';
 import type { EffectConfig } from './particles';
 import { MusicManager } from './audio';
 import bgmUrl from './music/15. Artificial Rain.mp3?url'; // from Lorn's Lure Original Soundtrack, composed by PHRAKTURE. For no comercial use only.
@@ -220,6 +221,10 @@ const ring = { spin: 0, offsetX: 0, offsetZ: 0, tiltX: 0, tiltZ: 0 };
 /** Velocidad del tanque en sus ejes locales (unidades/s) y de giro (radianes/s), medidas en moveTank. */
 const tankMotion = { velLocalX: 0, velLocalZ: 0, yawRate: 0 };
 
+/** 0 = sin lluvia, 1 = lluvia ligera, 2 = lluvia intensa. */
+type RainMode = 0 | 1 | 2;
+let rainEmitter: ParticleEmitter | null = null;
+
 /** Un rayo de plasma de una torreta enemiga. Hay un conjunto fijo (PLASMA_POOL): active = false significa libre. */
 interface PlasmaBolt {
   active: boolean;
@@ -256,6 +261,7 @@ const state = {
   enemyCharge: ENEMY_POSITIONS.map(() => 0), // 0 = en reposo; > 0 = segundos que lleva cargando
   enemyAimError: ENEMY_POSITIONS.map(() => 0), // radianes entre su cañón y el tanque
   plasma: Array.from({ length: PLASMA_POOL }, (): PlasmaBolt => ({ active: false, pos: [0, 0, 0], vel: [0, 0, 0], age: 0, trails: [], friendly: false })),
+  rainMode: 1 as RainMode,
 };
 
 function resetGame(): void {
@@ -284,6 +290,7 @@ function resetGame(): void {
   state.celebration = 0;
   state.celebrationTimer = 0;
   particles.clear();
+  rainEmitter = null;
   Object.assign(ring, { spin: 0, offsetX: 0, offsetZ: 0, tiltX: 0, tiltZ: 0 });
   Object.assign(tankMotion, { velLocalX: 0, velLocalZ: 0, yawRate: 0 });
 }
@@ -325,6 +332,7 @@ const input = {
   fxExplosion: false, // E
   fxCelebrate: false, // T
   fxPlasma: false, // Y
+  cycleRain: false, // Tecla L: ligera -> intensa -> apagada
 };
 
 const axis = (positive: string, negative: string) => (keysDown.has(positive) ? 1 : 0) - (keysDown.has(negative) ? 1 : 0);
@@ -343,6 +351,7 @@ function processInput(): void {
   input.fxExplosion = keysPressed.has('KeyE');
   input.fxCelebrate = keysPressed.has('KeyT');
   input.fxPlasma = keysPressed.has('KeyY');
+  input.cycleRain = keysPressed.has('KeyL');
   if (keysPressed.has('Digit1') || keysPressed.has('Numpad1')) input.selectPower = 1;
   else if (keysPressed.has('Digit2') || keysPressed.has('Numpad2')) input.selectPower = 2;
   else if (keysPressed.has('Digit3') || keysPressed.has('Numpad3')) input.selectPower = 3;
@@ -1245,6 +1254,37 @@ function previewPoints(world: World): Vec3[] {
   return trajectoryPoints(createFlight(origin, direction, state.powerLevel), PREVIEW_POINTS_COUNT, [...aliveEnemyBoxes(), ...obstacleBoxes]);
 }
 
+// ---------------------------------------------------------------------------
+// Lluvia (llueve sobre mojado: partículas y emisores continuos)
+// ---------------------------------------------------------------------------
+
+function setRainMode(mode: RainMode): void {
+  state.rainMode = mode;
+  if (rainEmitter) {
+    rainEmitter.stop(); // Deja que las gotas que ya están en el aire terminen de caer
+    rainEmitter = null;
+  }
+  if (mode === 1) {
+    rainEmitter = particles.emitter(RAIN_LIGHT, [state.tankX, RAIN_HEIGHT, state.tankZ], DOWN);
+  } else if (mode === 2) {
+    rainEmitter = particles.emitter(RAIN_HEAVY, [state.tankX, RAIN_HEIGHT, state.tankZ], DOWN);
+  }
+}
+
+function updateRain(): void {
+  if (input.cycleRain) {
+    // Ciclo: 1 (ligera) -> 2 (intensa) -> 0 (sin lluvia) -> 1 (ligera)
+    const nextMode = (state.rainMode === 1 ? 2 : state.rainMode === 2 ? 0 : 1) as RainMode;
+    setRainMode(nextMode);
+  }
+
+  // Si hay lluvia activa (o tras un resetGame), asegura que el emisor exista y siga al tanque
+  if (state.rainMode !== 0) {
+    if (!rainEmitter) setRainMode(state.rainMode);
+    else rainEmitter.moveTo([state.tankX, RAIN_HEIGHT, state.tankZ]);
+  }
+}
+
 function update(dt: number, world: World): void {
   state.time += dt;
   applyInput(dt);
@@ -1277,6 +1317,7 @@ function update(dt: number, world: World): void {
     stepPlasma();
   }
   syncTrails(); // las estelas siguen a los proyectiles ya movidos...
+  updateRain(); // ...y la lluvia sigue al tanque ya movido
   particles.update(dt); // ...y las partículas se simulan al final, con los emisores en su posición de este cuadro
   updateProjectileTransforms(world);
   updatePlasmaTransforms(world);
@@ -1541,7 +1582,7 @@ async function run(canvas: HTMLCanvasElement): Promise<void> {
   particles = new ParticleSystem(gl, [
     { name: 'debris', blend: 'alpha', capacity: 800, sort: true },
     { name: 'glow', blend: 'additive', capacity: 1200 },
-    { name: 'spark', blend: 'additive', capacity: 1500 },
+    { name: 'spark', blend: 'additive', capacity: 2500 },
   ]);
   particles.setTexture('glow', createTexture(gl, glowPixels()));
   particles.setTexture('spark', createTexture(gl, sparkPixels()));
